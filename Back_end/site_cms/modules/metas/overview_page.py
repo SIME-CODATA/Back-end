@@ -32,6 +32,1160 @@ def _field_label(
     )
 
 
+
+def _icon_image(
+    item,
+    size: str = "26px",
+) -> rx.Component:
+    return rx.tooltip(
+        rx.image(
+            src=item["url"],
+            alt=item["alt_text"],
+            width=size,
+            height=size,
+            object_fit="contain",
+            border_radius="5px",
+        ),
+        content=item["name"],
+    )
+
+
+def _icon_strip(
+    icons,
+    fallback_icon: str = "image",
+) -> rx.Component:
+    return rx.cond(
+        icons.length() > 0,
+        rx.hstack(
+            rx.foreach(
+                icons,
+                _icon_image,
+            ),
+            spacing="2",
+            wrap="wrap",
+            align="center",
+        ),
+        rx.icon(
+            tag=fallback_icon,
+            size=22,
+            color="#60C3D5",
+        ),
+    )
+
+
+def _preview_axis_row(
+    item,
+) -> rx.Component:
+    return rx.hstack(
+        rx.badge(
+            item["name"],
+            variant="solid",
+            background=item["color"],
+            color="white",
+            border_radius="999px",
+        ),
+        rx.spacer(),
+        rx.text(
+            item["meta_count"],
+            " metas",
+            color=item["color"],
+            font_weight="700",
+            font_size="0.78rem",
+        ),
+        width="100%",
+        align="center",
+    )
+
+
+def _monitor_stat(
+    value,
+    label,
+    icons,
+) -> rx.Component:
+    return rx.hstack(
+        rx.text(
+            value,
+            color="#0088B3",
+            font_size="2.25rem",
+            font_weight="300",
+            line_height="1",
+            min_width="76px",
+        ),
+        _icon_strip(
+            icons,
+            "trending_up",
+        ),
+        rx.text(
+            label,
+            color="#68747C",
+            font_size="0.74rem",
+            line_height="1.2",
+        ),
+        width="100%",
+        align="center",
+        spacing="2",
+        padding_y="0.55rem",
+        border_top="1px solid #D6E0E5",
+    )
+
+
+def _overview_preview() -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.hstack(
+                rx.vstack(
+                    rx.text(
+                        "PRÉ-VISUALIZAÇÃO",
+                        color="#1281AA",
+                        font_size="0.72rem",
+                        font_weight="700",
+                        letter_spacing="0.08em",
+                    ),
+                    rx.heading(
+                        "Painel da Visão Geral",
+                        size="5",
+                        color=TEXT_PRIMARY,
+                    ),
+                    rx.text(
+                        "Os números continuam vindo do SMAE/CMS. "
+                        "Aqui você visualiza textos, ícones e organização.",
+                        color=TEXT_SECONDARY,
+                        font_size="0.74rem",
+                    ),
+                    spacing="1",
+                    align="start",
+                ),
+                rx.spacer(),
+                rx.badge(
+                    "Preview",
+                    color_scheme="cyan",
+                    variant="soft",
+                ),
+                width="100%",
+                align="center",
+            ),
+
+            rx.box(
+                rx.grid(
+                    rx.vstack(
+                        rx.grid(
+                            rx.box(
+                                rx.vstack(
+                                    rx.hstack(
+                                        rx.text(
+                                            MetaOverviewCmsState
+                                            .total_card_title,
+                                            color="#60C3D5",
+                                            font_weight="700",
+                                            font_size="0.95rem",
+                                        ),
+                                        rx.spacer(),
+                                        _icon_strip(
+                                            MetaOverviewCmsState
+                                            .total_icons,
+                                            "target",
+                                        ),
+                                        width="100%",
+                                        align="center",
+                                    ),
+                                    rx.text(
+                                        MetaOverviewCmsState
+                                        .total_card_subtitle,
+                                        color="#6E7981",
+                                        font_size="0.72rem",
+                                    ),
+                                    rx.center(
+                                        rx.text(
+                                            MetaOverviewCmsState
+                                            .total_metas,
+                                            color="#29245F",
+                                            font_size="4.2rem",
+                                            font_weight="700",
+                                            line_height="1",
+                                        ),
+                                        width="100%",
+                                        flex="1",
+                                    ),
+                                    rx.text(
+                                        "orçamento: R$ ",
+                                        MetaOverviewCmsState
+                                        .total_budget,
+                                        color="#4F555C",
+                                        font_size="0.7rem",
+                                        border_top="1px solid #D9E0E3",
+                                        padding_top="0.4rem",
+                                    ),
+                                    spacing="2",
+                                    align="stretch",
+                                    height="100%",
+                                ),
+                                background="white",
+                                border_radius="14px",
+                                padding="0.9rem",
+                                min_height="205px",
+                            ),
+                            rx.box(
+                                rx.vstack(
+                                    rx.hstack(
+                                        rx.text(
+                                            "EIXOS",
+                                            color="#60C3D5",
+                                            font_weight="700",
+                                            font_size="0.95rem",
+                                        ),
+                                        rx.spacer(),
+                                        rx.icon(
+                                            tag="sliders_horizontal",
+                                            color="#60C3D5",
+                                            size=21,
+                                        ),
+                                        width="100%",
+                                    ),
+                                    rx.vstack(
+                                        rx.foreach(
+                                            MetaOverviewCmsState
+                                            .axes_budget,
+                                            _preview_axis_row,
+                                        ),
+                                        spacing="2",
+                                        width="100%",
+                                    ),
+                                    rx.text(
+                                        MetaOverviewCmsState
+                                        .axis_universo_description,
+                                        color="#637079",
+                                        font_size="0.72rem",
+                                        line_height="1.25",
+                                    ),
+                                    _icon_strip(
+                                        MetaOverviewCmsState
+                                        .axis_universo_icons,
+                                        "tree_pine",
+                                    ),
+                                    spacing="3",
+                                    align="stretch",
+                                ),
+                                background="white",
+                                border_radius="14px",
+                                padding="0.9rem",
+                                min_height="205px",
+                            ),
+                            columns={
+                                "initial": "1",
+                                "md": "2",
+                            },
+                            spacing="3",
+                            width="100%",
+                        ),
+                        rx.hstack(
+                            _icon_strip(
+                                MetaOverviewCmsState
+                                .commitment_icons,
+                                "circle_dollar_sign",
+                            ),
+                            rx.text(
+                                MetaOverviewCmsState
+                                .preview_committed,
+                                color="white",
+                                font_size="1.35rem",
+                                font_weight="700",
+                            ),
+                            rx.text(
+                                MetaOverviewCmsState
+                                .commitment_label,
+                                color="#F3FAFF",
+                                font_size="0.76rem",
+                            ),
+                            width="100%",
+                            align="center",
+                            spacing="3",
+                            padding_y="0.6rem",
+                            border_top="1px solid #BCD5E2",
+                            border_bottom="1px solid #BCD5E2",
+                        ),
+                        spacing="3",
+                        align="stretch",
+                    ),
+
+                    rx.box(
+                        rx.vstack(
+                            rx.hstack(
+                                rx.text(
+                                    MetaOverviewCmsState
+                                    .monitor_title,
+                                    color="#61C2D5",
+                                    font_weight="700",
+                                    font_size="1.1rem",
+                                ),
+                                rx.spacer(),
+                                rx.vstack(
+                                    rx.text(
+                                        "Atualização",
+                                        color="#777",
+                                        font_size="0.55rem",
+                                    ),
+                                    rx.text(
+                                        MetaOverviewCmsState
+                                        .updated_label,
+                                        color="#555",
+                                        font_size="0.62rem",
+                                        font_weight="700",
+                                    ),
+                                    spacing="0",
+                                    align="end",
+                                ),
+                                _icon_strip(
+                                    MetaOverviewCmsState
+                                    .monitor_header_icons,
+                                    "sliders_horizontal",
+                                ),
+                                width="100%",
+                                align="center",
+                            ),
+                            rx.grid(
+                                rx.vstack(
+                                    _monitor_stat(
+                                        MetaOverviewCmsState
+                                        .preview_more50,
+                                        MetaOverviewCmsState
+                                        .monitor_more50_label,
+                                        MetaOverviewCmsState
+                                        .monitor_more50_icons,
+                                    ),
+                                    _monitor_stat(
+                                        MetaOverviewCmsState
+                                        .preview_progress,
+                                        MetaOverviewCmsState
+                                        .monitor_progress_label,
+                                        MetaOverviewCmsState
+                                        .monitor_progress_icons,
+                                    ),
+                                    _monitor_stat(
+                                        MetaOverviewCmsState
+                                        .preview_actions,
+                                        MetaOverviewCmsState
+                                        .monitor_actions_label,
+                                        MetaOverviewCmsState
+                                        .monitor_actions_icons,
+                                    ),
+                                    spacing="0",
+                                    align="stretch",
+                                ),
+                                rx.vstack(
+                                    rx.hstack(
+                                        rx.text(
+                                            MetaOverviewCmsState
+                                            .preview_reached,
+                                            color="#29245F",
+                                            font_size="3.4rem",
+                                            font_weight="700",
+                                        ),
+                                        _icon_strip(
+                                            MetaOverviewCmsState
+                                            .monitor_reached_icons,
+                                            "calendar_check_2",
+                                        ),
+                                        rx.text(
+                                            MetaOverviewCmsState
+                                            .monitor_reached_label,
+                                            color="#29245F",
+                                            font_size="0.72rem",
+                                            font_weight="600",
+                                        ),
+                                        align="center",
+                                        spacing="2",
+                                    ),
+                                    rx.center(
+                                        rx.vstack(
+                                            rx.text(
+                                                MetaOverviewCmsState
+                                                .preview_execution,
+                                                color="#29245F",
+                                                font_size="2.7rem",
+                                                font_weight="700",
+                                            ),
+                                            _icon_strip(
+                                                MetaOverviewCmsState
+                                                .monitor_execution_icons,
+                                                "gauge",
+                                            ),
+                                            rx.text(
+                                                MetaOverviewCmsState
+                                                .monitor_execution_label,
+                                                color="#29245F",
+                                                font_size="0.72rem",
+                                            ),
+                                            spacing="1",
+                                            align="center",
+                                        ),
+                                        width="100%",
+                                        flex="1",
+                                        border_top="1px solid #D6E0E5",
+                                        padding_top="0.8rem",
+                                    ),
+                                    spacing="3",
+                                    align="stretch",
+                                ),
+                                columns={
+                                    "initial": "1",
+                                    "md": "2",
+                                },
+                                spacing="4",
+                                width="100%",
+                            ),
+                            spacing="4",
+                            align="stretch",
+                        ),
+                        background="white",
+                        border="1px solid #D7E0E4",
+                        border_radius="15px",
+                        padding="1rem",
+                        min_height="300px",
+                    ),
+
+                    columns={
+                        "initial": "1",
+                        "xl": "2",
+                    },
+                    spacing="4",
+                    width="100%",
+                    align_items="center",
+                ),
+                background=(
+                    "linear-gradient(100deg, "
+                    "#29245F 0%, #355D87 54%, #65C2D2 100%)"
+                ),
+                border_radius="16px",
+                padding="1rem",
+                width="100%",
+            ),
+
+            spacing="4",
+            width="100%",
+            align="stretch",
+        ),
+        background=SURFACE,
+        border=f"1px solid {BORDER}",
+        border_radius="14px",
+        padding="1.2rem",
+        width="100%",
+    )
+
+
+def _icon_chip(
+    item,
+    index,
+    target: str,
+) -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.image(
+                src=item["url"],
+                alt=item["alt_text"],
+                width="38px",
+                height="38px",
+                object_fit="contain",
+            ),
+            rx.text(
+                item["name"],
+                color=TEXT_SECONDARY,
+                font_size="0.6rem",
+                max_width="90px",
+                overflow="hidden",
+                text_overflow="ellipsis",
+                white_space="nowrap",
+            ),
+            rx.hstack(
+                rx.button(
+                    rx.icon(
+                        tag="chevron_left",
+                        size=12,
+                    ),
+                    size="1",
+                    variant="ghost",
+                    on_click=lambda: (
+                        MetaOverviewCmsState
+                        .move_icon(
+                            target,
+                            index,
+                            -1,
+                        )
+                    ),
+                ),
+                rx.button(
+                    rx.icon(
+                        tag="chevron_right",
+                        size=12,
+                    ),
+                    size="1",
+                    variant="ghost",
+                    on_click=lambda: (
+                        MetaOverviewCmsState
+                        .move_icon(
+                            target,
+                            index,
+                            1,
+                        )
+                    ),
+                ),
+                rx.button(
+                    rx.icon(
+                        tag="x",
+                        size=12,
+                    ),
+                    size="1",
+                    variant="ghost",
+                    color_scheme="red",
+                    on_click=lambda: (
+                        MetaOverviewCmsState
+                        .remove_icon(
+                            target,
+                            index,
+                        )
+                    ),
+                ),
+                spacing="1",
+            ),
+            spacing="1",
+            align="center",
+        ),
+        border=f"1px solid {BORDER}",
+        border_radius="9px",
+        padding="0.45rem",
+        min_width="86px",
+    )
+
+
+def _icon_editor(
+    label: str,
+    icons,
+    target: str,
+) -> rx.Component:
+    return rx.vstack(
+        rx.hstack(
+            _field_label(
+                label
+            ),
+            rx.spacer(),
+            rx.button(
+                rx.icon(
+                    tag="plus",
+                    size=13,
+                ),
+                "Adicionar ícone",
+                size="1",
+                variant="soft",
+                on_click=(
+                    MetaOverviewCmsState
+                    .open_media_picker(
+                        target
+                    )
+                ),
+            ),
+            width="100%",
+            align="center",
+        ),
+        rx.hstack(
+            rx.foreach(
+                icons,
+                lambda item, index: (
+                    _icon_chip(
+                        item,
+                        index,
+                        target,
+                    )
+                ),
+            ),
+            spacing="2",
+            wrap="wrap",
+            width="100%",
+        ),
+        spacing="2",
+        width="100%",
+        align="stretch",
+    )
+
+
+def _axis_presentation_box(
+    title: str,
+    axis_key: str,
+    value,
+    icons,
+    target: str,
+) -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.heading(
+                title,
+                size="3",
+                color=TEXT_PRIMARY,
+            ),
+            rx.text_area(
+                value=value,
+                on_change=lambda text: (
+                    MetaOverviewCmsState
+                    .set_axis_description(
+                        axis_key,
+                        text,
+                    )
+                ),
+                placeholder="Descrição exibida no painel",
+                min_height="76px",
+                width="100%",
+            ),
+            _icon_editor(
+                "Ícones do eixo",
+                icons,
+                target,
+            ),
+            spacing="3",
+            align="stretch",
+        ),
+        border=f"1px solid {BORDER}",
+        border_radius="10px",
+        padding="0.9rem",
+        width="100%",
+    )
+
+
+def _presentation_card() -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.vstack(
+                rx.heading(
+                    "Aparência e textos do painel",
+                    size="5",
+                    color=TEXT_PRIMARY,
+                ),
+                rx.text(
+                    "Edite os textos do layout e associe quantos ícones "
+                    "forem necessários. Os números continuam ligados "
+                    "às fontes atuais do CMS/SMAE.",
+                    color=TEXT_SECONDARY,
+                    font_size="0.74rem",
+                ),
+                spacing="1",
+                align="start",
+            ),
+
+            rx.grid(
+                rx.vstack(
+                    _field_label(
+                        "Atualização exibida"
+                    ),
+                    rx.input(
+                        value=(
+                            MetaOverviewCmsState
+                            .updated_label
+                        ),
+                        on_change=(
+                            MetaOverviewCmsState
+                            .set_updated_label
+                        ),
+                        placeholder="Ex.: SET.2026",
+                    ),
+                    spacing="1",
+                    align="stretch",
+                ),
+                rx.vstack(
+                    _field_label(
+                        "Título do card Total"
+                    ),
+                    rx.input(
+                        value=(
+                            MetaOverviewCmsState
+                            .total_card_title
+                        ),
+                        on_change=(
+                            MetaOverviewCmsState
+                            .set_total_card_title
+                        ),
+                    ),
+                    spacing="1",
+                    align="stretch",
+                ),
+                rx.vstack(
+                    _field_label(
+                        "Subtítulo do card Total"
+                    ),
+                    rx.input(
+                        value=(
+                            MetaOverviewCmsState
+                            .total_card_subtitle
+                        ),
+                        on_change=(
+                            MetaOverviewCmsState
+                            .set_total_card_subtitle
+                        ),
+                    ),
+                    spacing="1",
+                    align="stretch",
+                ),
+                columns={
+                    "initial": "1",
+                    "md": "3",
+                },
+                spacing="3",
+                width="100%",
+            ),
+
+            _icon_editor(
+                "Ícones do card Total de metas",
+                MetaOverviewCmsState
+                .total_icons,
+                "total",
+            ),
+
+            rx.heading(
+                "Eixos",
+                size="4",
+                color=TEXT_PRIMARY,
+            ),
+            rx.grid(
+                _axis_presentation_box(
+                    "Universo SP",
+                    "universo",
+                    MetaOverviewCmsState
+                    .axis_universo_description,
+                    MetaOverviewCmsState
+                    .axis_universo_icons,
+                    "axis_universo",
+                ),
+                _axis_presentation_box(
+                    "Viver São Paulo",
+                    "viver",
+                    MetaOverviewCmsState
+                    .axis_viver_description,
+                    MetaOverviewCmsState
+                    .axis_viver_icons,
+                    "axis_viver",
+                ),
+                _axis_presentation_box(
+                    "Cidade Empreendedora",
+                    "cidade",
+                    MetaOverviewCmsState
+                    .axis_cidade_description,
+                    MetaOverviewCmsState
+                    .axis_cidade_icons,
+                    "axis_cidade",
+                ),
+                _axis_presentation_box(
+                    "Capital do Futuro",
+                    "capital",
+                    MetaOverviewCmsState
+                    .axis_capital_description,
+                    MetaOverviewCmsState
+                    .axis_capital_icons,
+                    "axis_capital",
+                ),
+                columns={
+                    "initial": "1",
+                    "lg": "2",
+                },
+                spacing="3",
+                width="100%",
+            ),
+
+            rx.heading(
+                "Faixa de recursos empenhados",
+                size="4",
+                color=TEXT_PRIMARY,
+            ),
+            rx.input(
+                value=(
+                    MetaOverviewCmsState
+                    .commitment_label
+                ),
+                on_change=(
+                    MetaOverviewCmsState
+                    .set_commitment_label
+                ),
+                placeholder=(
+                    "Ex.: recursos empenhados até setembro de 2026"
+                ),
+                width="100%",
+            ),
+            _icon_editor(
+                "Ícones da faixa",
+                MetaOverviewCmsState
+                .commitment_icons,
+                "commitment",
+            ),
+
+            rx.heading(
+                "Painel de monitoramento",
+                size="4",
+                color=TEXT_PRIMARY,
+            ),
+            rx.input(
+                value=(
+                    MetaOverviewCmsState
+                    .monitor_title
+                ),
+                on_change=(
+                    MetaOverviewCmsState
+                    .set_monitor_title
+                ),
+                width="100%",
+            ),
+            _icon_editor(
+                "Ícones do cabeçalho",
+                MetaOverviewCmsState
+                .monitor_header_icons,
+                "monitor_header",
+            ),
+
+            rx.grid(
+                rx.vstack(
+                    _field_label(
+                        "Mais de 50% de execução"
+                    ),
+                    rx.input(
+                        value=(
+                            MetaOverviewCmsState
+                            .monitor_more50_label
+                        ),
+                        on_change=lambda value: (
+                            MetaOverviewCmsState
+                            .set_monitor_label(
+                                "more50",
+                                value,
+                            )
+                        ),
+                    ),
+                    _icon_editor(
+                        "Ícones",
+                        MetaOverviewCmsState
+                        .monitor_more50_icons,
+                        "more50",
+                    ),
+                    align="stretch",
+                    spacing="2",
+                ),
+                rx.vstack(
+                    _field_label(
+                        "Em progresso / atingidas"
+                    ),
+                    rx.input(
+                        value=(
+                            MetaOverviewCmsState
+                            .monitor_progress_label
+                        ),
+                        on_change=lambda value: (
+                            MetaOverviewCmsState
+                            .set_monitor_label(
+                                "progress",
+                                value,
+                            )
+                        ),
+                    ),
+                    _icon_editor(
+                        "Ícones",
+                        MetaOverviewCmsState
+                        .monitor_progress_icons,
+                        "progress",
+                    ),
+                    align="stretch",
+                    spacing="2",
+                ),
+                rx.vstack(
+                    _field_label(
+                        "Ações estratégicas"
+                    ),
+                    rx.input(
+                        value=(
+                            MetaOverviewCmsState
+                            .monitor_actions_label
+                        ),
+                        on_change=lambda value: (
+                            MetaOverviewCmsState
+                            .set_monitor_label(
+                                "actions",
+                                value,
+                            )
+                        ),
+                    ),
+                    _icon_editor(
+                        "Ícones",
+                        MetaOverviewCmsState
+                        .monitor_actions_icons,
+                        "actions",
+                    ),
+                    align="stretch",
+                    spacing="2",
+                ),
+                rx.vstack(
+                    _field_label(
+                        "Metas atingidas"
+                    ),
+                    rx.input(
+                        value=(
+                            MetaOverviewCmsState
+                            .monitor_reached_label
+                        ),
+                        on_change=lambda value: (
+                            MetaOverviewCmsState
+                            .set_monitor_label(
+                                "reached",
+                                value,
+                            )
+                        ),
+                    ),
+                    _icon_editor(
+                        "Ícones",
+                        MetaOverviewCmsState
+                        .monitor_reached_icons,
+                        "reached",
+                    ),
+                    align="stretch",
+                    spacing="2",
+                ),
+                rx.vstack(
+                    _field_label(
+                        "Execução total"
+                    ),
+                    rx.input(
+                        value=(
+                            MetaOverviewCmsState
+                            .monitor_execution_label
+                        ),
+                        on_change=lambda value: (
+                            MetaOverviewCmsState
+                            .set_monitor_label(
+                                "execution",
+                                value,
+                            )
+                        ),
+                    ),
+                    _icon_editor(
+                        "Ícones",
+                        MetaOverviewCmsState
+                        .monitor_execution_icons,
+                        "execution",
+                    ),
+                    align="stretch",
+                    spacing="2",
+                ),
+                columns={
+                    "initial": "1",
+                    "md": "2",
+                },
+                spacing="3",
+                width="100%",
+            ),
+
+            spacing="4",
+            width="100%",
+            align="stretch",
+        ),
+        background=SURFACE,
+        border=f"1px solid {BORDER}",
+        border_radius="12px",
+        padding="1.2rem",
+        width="100%",
+    )
+
+
+def _media_asset_card(
+    item,
+) -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.image(
+                src=item["url"],
+                alt=item["alt_text"],
+                width="100%",
+                height="80px",
+                object_fit="contain",
+                background=rx.color_mode_cond(
+                    "#F7F9FC",
+                    "#101827",
+                ),
+                border_radius="7px",
+            ),
+            rx.text(
+                item["name"],
+                font_weight="700",
+                color=TEXT_PRIMARY,
+                font_size="0.72rem",
+            ),
+            rx.text(
+                item["folder"],
+                color=TEXT_SECONDARY,
+                font_size="0.6rem",
+            ),
+            rx.button(
+                "Selecionar",
+                size="1",
+                width="100%",
+                on_click=(
+                    MetaOverviewCmsState
+                    .select_media_icon(
+                        item["id"]
+                    )
+                ),
+            ),
+            spacing="2",
+            align="stretch",
+        ),
+        border=f"1px solid {BORDER}",
+        border_radius="9px",
+        padding="0.6rem",
+    )
+
+
+def _media_picker_dialog() -> rx.Component:
+    return rx.dialog.root(
+        rx.dialog.content(
+            rx.dialog.title(
+                "Adicionar ícone"
+            ),
+            rx.vstack(
+                rx.text(
+                    "Escolha uma imagem já cadastrada ou envie "
+                    "um novo ícone. É possível adicionar vários.",
+                    color=TEXT_SECONDARY,
+                    font_size="0.74rem",
+                ),
+                rx.input(
+                    placeholder="Buscar na biblioteca...",
+                    value=(
+                        MetaOverviewCmsState
+                        .media_search
+                    ),
+                    on_change=(
+                        MetaOverviewCmsState
+                        .set_media_search
+                    ),
+                    width="100%",
+                ),
+                rx.grid(
+                    rx.foreach(
+                        MetaOverviewCmsState
+                        .media_assets,
+                        _media_asset_card,
+                    ),
+                    columns={
+                        "initial": "2",
+                        "md": "4",
+                    },
+                    spacing="2",
+                    width="100%",
+                    max_height="300px",
+                    overflow_y="auto",
+                ),
+                rx.divider(),
+                rx.heading(
+                    "Enviar novo ícone",
+                    size="3",
+                ),
+                rx.grid(
+                    rx.input(
+                        placeholder="Nome/chave do ícone",
+                        value=(
+                            MetaOverviewCmsState
+                            .icon_upload_name
+                        ),
+                        on_change=(
+                            MetaOverviewCmsState
+                            .set_icon_upload_name
+                        ),
+                    ),
+                    rx.input(
+                        placeholder="Texto alternativo",
+                        value=(
+                            MetaOverviewCmsState
+                            .icon_upload_alt_text
+                        ),
+                        on_change=(
+                            MetaOverviewCmsState
+                            .set_icon_upload_alt_text
+                        ),
+                    ),
+                    columns={
+                        "initial": "1",
+                        "md": "2",
+                    },
+                    spacing="2",
+                    width="100%",
+                ),
+                rx.upload(
+                    rx.center(
+                        rx.vstack(
+                            rx.icon(
+                                tag="cloud_upload",
+                                size=24,
+                                color="#1281AA",
+                            ),
+                            rx.text(
+                                "Clique ou arraste o ícone",
+                                font_size="0.72rem",
+                            ),
+                            spacing="1",
+                            align="center",
+                        ),
+                        width="100%",
+                    ),
+                    id="overview_icon_upload",
+                    multiple=False,
+                    width="100%",
+                    padding="1rem",
+                    border=f"1px dashed {BORDER}",
+                    border_radius="9px",
+                ),
+                rx.hstack(
+                    rx.button(
+                        "Fechar",
+                        variant="soft",
+                        on_click=(
+                            MetaOverviewCmsState
+                            .close_media_picker
+                        ),
+                    ),
+                    rx.spacer(),
+                    rx.button(
+                        rx.cond(
+                            MetaOverviewCmsState
+                            .icon_uploading,
+                            "Enviando...",
+                            "Enviar e adicionar",
+                        ),
+                        loading=(
+                            MetaOverviewCmsState
+                            .icon_uploading
+                        ),
+                        disabled=(
+                            MetaOverviewCmsState
+                            .icon_uploading
+                        ),
+                        on_click=(
+                            MetaOverviewCmsState
+                            .upload_icon(
+                                rx.upload_files(
+                                    upload_id=(
+                                        "overview_icon_upload"
+                                    )
+                                )
+                            )
+                        ),
+                        background="#272361",
+                        color="white",
+                    ),
+                    width="100%",
+                    align="center",
+                ),
+                spacing="3",
+                align="stretch",
+            ),
+            max_width="860px",
+        ),
+        open=(
+            MetaOverviewCmsState
+            .media_picker_open
+        ),
+    )
+
+
 def _budget_axis_row(
     item,
     index,
@@ -734,8 +1888,8 @@ def overview_content() -> rx.Component:
                 ),
                 rx.text(
                     (
-                        "Orçamento automático do SMAE e cards "
-                        "editoriais de Conheça Metas."
+                        "Pré-visualização do painel, textos, ícones, "
+                        "orçamento e indicadores publicados no site."
                     ),
                     color=TEXT_SECONDARY,
                     font_family=(
@@ -789,9 +1943,12 @@ def overview_content() -> rx.Component:
                 width="100%",
             ),
             rx.vstack(
+                _overview_preview(),
+                _presentation_card(),
                 _budget_card(),
                 _know_metas_card(),
                 _action_bar(),
+                _media_picker_dialog(),
                 spacing="4",
                 width="100%",
                 align="stretch",

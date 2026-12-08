@@ -58,7 +58,8 @@ def apply_bulk_operation(
     *, codes: list[str], action: str, field_key: str,
     actor_user_id: int | None, note: str = "",
 ) -> dict[str, Any]:
-    """Muda a origem de UM campo em várias metas ou publica vários rascunhos.
+    """Muda a origem de um ou de todos os campos disponíveis em várias metas,
+    ou publica vários rascunhos completos.
 
     'cms' preserva o valor do rascunho e impede substituição automática pelo SMAE.
     'smae' copia o snapshot disponível para o rascunho (nunca publica sozinho).
@@ -67,7 +68,7 @@ def apply_bulk_operation(
     """
     if action not in {"cms", "smae", "publish"}:
         raise ValueError("Ação inválida.")
-    if action != "publish" and field_key not in META_FIELD_KEYS:
+    if action != "publish" and field_key != "__all__" and field_key not in META_FIELD_KEYS:
         raise ValueError("Campo não permitido para gestão de origem.")
     codes = _normalize_codes(codes)
 
@@ -120,31 +121,48 @@ def apply_bulk_operation(
                 if not _needs_publication(meta, published_sources.get(mid, sources)):
                     skipped.append(code)
                     continue
-            elif field_key in conflicts_by_id.get(mid, set()):
-                errors.append(f"{code}: conflito pendente no campo selecionado")
-                continue
-            elif action == "cms":
-                value = draft.get(field_key, (meta.published_content or {}).get(field_key))
-                if not _present(value):
-                    errors.append(f"{code}: campo sem valor para fixar no CMS")
-                    continue
-                if field_key not in draft:
-                    draft[field_key] = deepcopy(value)
-                if sources.get(field_key, "legacy") == "cms":
-                    skipped.append(code)
-                    continue
-                sources[field_key] = "cms"
             else:
+                all_fields = field_key == "__all__"
+                field_keys = META_FIELD_KEYS if all_fields else [field_key]
+                changed_fields = False
                 snapshot = dict(meta.smae_snapshot or {})
-                if field_key not in snapshot or not _present(snapshot[field_key]):
-                    errors.append(f"{code}: sem valor SMAE disponível para este campo")
-                    continue
-                value = deepcopy(snapshot[field_key])
-                if draft.get(field_key) == value and sources.get(field_key) == "smae":
+                for key in field_keys:
+                    if action == "cms":
+                        # Nunca inventar valor de campo vazio; somente fixar conteúdos existentes.
+                        value = draft.get(key, (meta.published_content or {}).get(key))
+                        if not _present(value):
+                            if all_fields:
+                                continue
+                            errors.append(f"{code}: campo sem valor para fixar no CMS")
+                            break
+                        if sources.get(key, "legacy") == "cms":
+                            continue
+                        if key in conflicts_by_id.get(mid, set()):
+                            errors.append(f"{code}: conflito pendente no campo '{key}'")
+                            break
+                        if key not in draft:
+                            draft[key] = deepcopy(value)
+                        sources[key] = "cms"
+                        changed_fields = True
+                    else:
+                        # Sem snapshot SMAE, preservar o campo CMS/legado em vez de apagá-lo.
+                        if key not in snapshot or not _present(snapshot[key]):
+                            if all_fields:
+                                continue
+                            errors.append(f"{code}: sem valor SMAE disponível para este campo")
+                            break
+                        value = deepcopy(snapshot[key])
+                        if draft.get(key) == value and sources.get(key) == "smae":
+                            continue
+                        if key in conflicts_by_id.get(mid, set()):
+                            errors.append(f"{code}: conflito pendente no campo '{key}'")
+                            break
+                        draft[key] = value
+                        sources[key] = "smae"
+                        changed_fields = True
+                if not changed_fields:
                     skipped.append(code)
                     continue
-                draft[field_key] = value
-                sources[field_key] = "smae"
             plan.append((meta, draft, sources))
 
         if errors:
