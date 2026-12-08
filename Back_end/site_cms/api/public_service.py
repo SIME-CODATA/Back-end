@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 
 import reflex as rx
 from sqlmodel import select
 
+from Back_end.media_library.service import (
+    get_asset,
+    public_asset_url,
+)
 from Back_end.site_cms.models import (
     CmsMetaContent,
     CmsPage,
@@ -12,6 +17,9 @@ from Back_end.site_cms.models import (
 )
 from Back_end.site_cms.modules.metas.code import (
     canonical_meta_code,
+)
+from Back_end.site_cms.modules.metas.overview_seed import (
+    default_overview_presentation,
 )
 from Back_end.site_cms.modules.metas.overview_service import (
     get_effective_budget,
@@ -185,11 +193,6 @@ def get_public_meta(
 def _order_sort_key(
     value: Any,
 ) -> tuple[int, int | str]:
-    """
-    Ordena '1', '2', '10' numericamente quando possível,
-    mas preserva o valor original do CMS.
-    """
-
     raw = str(
         value or ""
     ).strip()
@@ -209,11 +212,6 @@ def _order_sort_key(
 def _public_budget(
     content: dict[str, Any],
 ) -> dict[str, Any]:
-    """
-    Converte o formato interno do CMS para o contrato público
-    consumido pelo frontend do site.
-    """
-
     budget = get_effective_budget(
         content
     )
@@ -271,13 +269,6 @@ def _public_budget(
 def _public_know_metas(
     content: dict[str, Any],
 ) -> dict[str, Any]:
-    """
-    Conheça Metas é editorial.
-
-    Os campos são preservados como texto livre no CMS.
-    A lista já sai ordenada pela posição informada pelo usuário.
-    """
-
     know = (
         content.get(
             "know_metas"
@@ -336,6 +327,404 @@ def _public_know_metas(
     }
 
 
+def _public_icons(
+    specs: list[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    result: list[
+        dict[str, Any]
+    ] = []
+
+    ordered = sorted(
+        list(specs or []),
+        key=lambda item: int(
+            item.get(
+                "order"
+            )
+            or 0
+        ),
+    )
+
+    for spec in ordered:
+        try:
+            media_id = int(
+                spec.get(
+                    "media_id"
+                )
+                or 0
+            )
+        except (
+            TypeError,
+            ValueError,
+        ):
+            continue
+
+        if media_id <= 0:
+            continue
+
+        asset = get_asset(
+            media_id
+        )
+
+        if asset is None:
+            continue
+
+        result.append({
+            "media_id": media_id,
+            "name": str(
+                asset.name or ""
+            ),
+            "folder": str(
+                asset.folder or ""
+            ),
+            "alt_text": str(
+                asset.alt_text or ""
+            ),
+            "url": str(
+                public_asset_url(
+                    media_id
+                )
+            ),
+            "order": len(
+                result
+            ) + 1,
+        })
+
+    return result
+
+
+def _merge_presentation(
+    content: dict[str, Any],
+) -> dict[str, Any]:
+    presentation = (
+        default_overview_presentation()
+    )
+
+    custom = deepcopy(
+        content.get(
+            "presentation"
+        )
+        or {}
+    )
+
+    presentation[
+        "updated_label"
+    ] = str(
+        custom.get(
+            "updated_label"
+        )
+        or presentation[
+            "updated_label"
+        ]
+    )
+
+    for block_key in (
+        "total_card",
+        "commitment",
+    ):
+        block = deepcopy(
+            presentation.get(
+                block_key
+            )
+            or {}
+        )
+        block.update(
+            custom.get(
+                block_key
+            )
+            or {}
+        )
+        presentation[
+            block_key
+        ] = block
+
+    default_axes = {
+        str(
+            item.get(
+                "key"
+            )
+            or ""
+        ): deepcopy(item)
+        for item in (
+            presentation.get(
+                "axes"
+            )
+            or []
+        )
+    }
+
+    for item in (
+        custom.get(
+            "axes"
+        )
+        or []
+    ):
+        key = str(
+            item.get(
+                "key"
+            )
+            or ""
+        )
+
+        if key in default_axes:
+            default_axes[
+                key
+            ].update(
+                item
+            )
+
+    presentation[
+        "axes"
+    ] = list(
+        default_axes.values()
+    )
+
+    monitor = deepcopy(
+        presentation.get(
+            "monitor"
+        )
+        or {}
+    )
+    custom_monitor = (
+        custom.get(
+            "monitor"
+        )
+        or {}
+    )
+
+    monitor[
+        "title"
+    ] = str(
+        custom_monitor.get(
+            "title"
+        )
+        or monitor.get(
+            "title"
+        )
+        or ""
+    )
+    monitor[
+        "icons"
+    ] = list(
+        custom_monitor.get(
+            "icons"
+        )
+        or monitor.get(
+            "icons"
+        )
+        or []
+    )
+
+    for block_key in (
+        "more50",
+        "progress",
+        "actions",
+        "reached",
+        "execution",
+    ):
+        block = deepcopy(
+            monitor.get(
+                block_key
+            )
+            or {}
+        )
+        block.update(
+            custom_monitor.get(
+                block_key
+            )
+            or {}
+        )
+        monitor[
+            block_key
+        ] = block
+
+    presentation[
+        "monitor"
+    ] = monitor
+
+    return presentation
+
+
+def _public_presentation(
+    content: dict[str, Any],
+) -> dict[str, Any]:
+    presentation = (
+        _merge_presentation(
+            content
+        )
+    )
+
+    total = (
+        presentation.get(
+            "total_card"
+        )
+        or {}
+    )
+
+    commitment = (
+        presentation.get(
+            "commitment"
+        )
+        or {}
+    )
+
+    monitor = (
+        presentation.get(
+            "monitor"
+        )
+        or {}
+    )
+
+    public_axes = []
+
+    for item in (
+        presentation.get(
+            "axes"
+        )
+        or []
+    ):
+        public_axes.append({
+            "key": str(
+                item.get(
+                    "key"
+                )
+                or ""
+            ),
+            "name": str(
+                item.get(
+                    "name"
+                )
+                or ""
+            ),
+            "description": str(
+                item.get(
+                    "description"
+                )
+                or ""
+            ),
+            "icons": (
+                _public_icons(
+                    item.get(
+                        "icons"
+                    )
+                )
+            ),
+        })
+
+    def monitor_block(
+        key: str,
+    ) -> dict[str, Any]:
+        block = (
+            monitor.get(
+                key
+            )
+            or {}
+        )
+
+        result = {
+            "label": str(
+                block.get(
+                    "label"
+                )
+                or ""
+            ),
+            "icons": (
+                _public_icons(
+                    block.get(
+                        "icons"
+                    )
+                )
+            ),
+        }
+
+        if key == "actions":
+            result[
+                "total_label"
+            ] = str(
+                block.get(
+                    "total_label"
+                )
+                or "TOTAL"
+            )
+
+        return result
+
+    return {
+        "updated_label": str(
+            presentation.get(
+                "updated_label"
+            )
+            or ""
+        ),
+        "total_card": {
+            "title": str(
+                total.get(
+                    "title"
+                )
+                or ""
+            ),
+            "subtitle": str(
+                total.get(
+                    "subtitle"
+                )
+                or ""
+            ),
+            "icons": (
+                _public_icons(
+                    total.get(
+                        "icons"
+                    )
+                )
+            ),
+        },
+        "axes": public_axes,
+        "commitment": {
+            "label": str(
+                commitment.get(
+                    "label"
+                )
+                or ""
+            ),
+            "icons": (
+                _public_icons(
+                    commitment.get(
+                        "icons"
+                    )
+                )
+            ),
+        },
+        "monitor": {
+            "title": str(
+                monitor.get(
+                    "title"
+                )
+                or ""
+            ),
+            "icons": (
+                _public_icons(
+                    monitor.get(
+                        "icons"
+                    )
+                )
+            ),
+            "more50": monitor_block(
+                "more50"
+            ),
+            "progress": monitor_block(
+                "progress"
+            ),
+            "actions": monitor_block(
+                "actions"
+            ),
+            "reached": monitor_block(
+                "reached"
+            ),
+            "execution": monitor_block(
+                "execution"
+            ),
+        },
+    }
+
+
 def get_public_overview() -> dict[str, Any] | None:
     sections = _page_sections(
         "metas_overview"
@@ -356,6 +745,11 @@ def get_public_overview() -> dict[str, Any] | None:
         ),
         "conheca_metas": (
             _public_know_metas(
+                content
+            )
+        ),
+        "apresentacao": (
+            _public_presentation(
                 content
             )
         ),

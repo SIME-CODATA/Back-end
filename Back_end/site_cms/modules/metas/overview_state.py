@@ -18,6 +18,15 @@ from Back_end.site_cms.modules.metas.overview_service import (
     get_effective_budget,
     get_overview_section,
 )
+from Back_end.site_cms.modules.metas.overview_seed import (
+    default_overview_presentation,
+)
+from Back_end.media_library.service import (
+    get_asset,
+    list_assets,
+    public_asset_url,
+    save_asset,
+)
 from Back_end.site_cms.services.editorial_service import (
     publish_section,
     save_section_draft,
@@ -26,6 +35,8 @@ from Back_end.site_cms.services.editorial_service import (
 
 KnowMetaRow = dict[str, str]
 AxisBudgetRow = dict[str, str]
+IconRow = dict[str, str]
+MediaRow = dict[str, str]
 
 
 def _format_money_input(
@@ -146,6 +157,68 @@ class MetaOverviewCmsState(AuthState):
     publication_note: str = ""
 
     # ========================================================
+    # APRESENTAÇÃO / PREVIEW DO PAINEL
+    # ========================================================
+
+    updated_label: str = "SET.2026"
+
+    total_card_title: str = "TOTAL DE METAS"
+    total_card_subtitle: str = "divididas em 4 eixos"
+
+    axis_universo_description: str = (
+        "São Paulo em sua dimensão física, natural e territorial."
+    )
+    axis_viver_description: str = (
+        "Proteção social, saúde, educação, cultura e segurança."
+    )
+    axis_cidade_description: str = (
+        "Emprego, qualificação, negócios e economia criativa."
+    )
+    axis_capital_description: str = (
+        "Inovação, transparência e serviços públicos acessíveis."
+    )
+
+    commitment_label: str = (
+        "recursos empenhados até setembro de 2026"
+    )
+
+    monitor_title: str = "PAINEL DE MONITORAMENTO"
+    monitor_more50_label: str = (
+        "Metas com mais de 50% de execução"
+    )
+    monitor_progress_label: str = (
+        "Metas em progresso e/ou atingidas"
+    )
+    monitor_actions_label: str = (
+        "Ações estratégicas concluídas"
+    )
+    monitor_actions_total_label: str = "TOTAL"
+    monitor_reached_label: str = "METAS ATINGIDAS"
+    monitor_execution_label: str = "Execução total"
+
+    total_icons: list[IconRow] = []
+    axis_universo_icons: list[IconRow] = []
+    axis_viver_icons: list[IconRow] = []
+    axis_cidade_icons: list[IconRow] = []
+    axis_capital_icons: list[IconRow] = []
+    commitment_icons: list[IconRow] = []
+    monitor_header_icons: list[IconRow] = []
+    monitor_more50_icons: list[IconRow] = []
+    monitor_progress_icons: list[IconRow] = []
+    monitor_actions_icons: list[IconRow] = []
+    monitor_reached_icons: list[IconRow] = []
+    monitor_execution_icons: list[IconRow] = []
+
+    media_picker_open: bool = False
+    media_picker_target: str = ""
+    media_search: str = ""
+    media_assets: list[MediaRow] = []
+
+    icon_upload_name: str = ""
+    icon_upload_alt_text: str = ""
+    icon_uploading: bool = False
+
+    # ========================================================
     # PERMISSÕES
     # ========================================================
 
@@ -184,6 +257,841 @@ class MetaOverviewCmsState(AuthState):
             return "API antiga"
 
         return "SMAE"
+
+    def _actor_user_id(
+        self,
+    ) -> int | None:
+        value = self.current_user_id
+
+        if value is None:
+            return None
+
+        try:
+            return int(
+                str(value).strip()
+            )
+        except (
+            TypeError,
+            ValueError,
+        ):
+            return None
+
+    @staticmethod
+    def _serialize_media(
+        asset,
+    ) -> MediaRow:
+        return {
+            "id": str(
+                int(asset.id or 0)
+            ),
+            "name": str(
+                asset.name or ""
+            ),
+            "folder": str(
+                asset.folder or ""
+            ),
+            "original_name": str(
+                asset.original_name or ""
+            ),
+            "alt_text": str(
+                asset.alt_text or ""
+            ),
+            "url": str(
+                public_asset_url(
+                    int(asset.id or 0)
+                )
+            ),
+        }
+
+    @staticmethod
+    def _resolve_icon_rows(
+        specs: list[dict[str, Any]] | None,
+    ) -> list[IconRow]:
+        result: list[IconRow] = []
+
+        ordered = sorted(
+            list(specs or []),
+            key=lambda item: int(
+                item.get("order")
+                or 0
+            ),
+        )
+
+        for spec in ordered:
+            media_id = _parse_int(
+                spec.get(
+                    "media_id"
+                )
+            )
+
+            if media_id <= 0:
+                continue
+
+            asset = get_asset(
+                media_id
+            )
+
+            if asset is None:
+                continue
+
+            result.append({
+                "media_id": str(
+                    media_id
+                ),
+                "name": str(
+                    asset.name or ""
+                ),
+                "alt_text": str(
+                    asset.alt_text or ""
+                ),
+                "url": str(
+                    public_asset_url(
+                        media_id
+                    )
+                ),
+            })
+
+        return result
+
+    def _load_presentation(
+        self,
+        content: dict[str, Any],
+    ) -> None:
+        defaults = (
+            default_overview_presentation()
+        )
+        presentation = deepcopy(
+            defaults
+        )
+
+        custom = (
+            content.get(
+                "presentation"
+            )
+            or {}
+        )
+
+        presentation[
+            "updated_label"
+        ] = str(
+            custom.get(
+                "updated_label"
+            )
+            or presentation[
+                "updated_label"
+            ]
+        )
+
+        for block_key in (
+            "total_card",
+            "commitment",
+        ):
+            block = dict(
+                presentation.get(
+                    block_key
+                )
+                or {}
+            )
+            block.update(
+                custom.get(
+                    block_key
+                )
+                or {}
+            )
+            presentation[
+                block_key
+            ] = block
+
+        monitor = dict(
+            presentation.get(
+                "monitor"
+            )
+            or {}
+        )
+        custom_monitor = (
+            custom.get(
+                "monitor"
+            )
+            or {}
+        )
+
+        monitor[
+            "title"
+        ] = str(
+            custom_monitor.get(
+                "title"
+            )
+            or monitor.get(
+                "title"
+            )
+            or ""
+        )
+        monitor[
+            "icons"
+        ] = list(
+            custom_monitor.get(
+                "icons"
+            )
+            or monitor.get(
+                "icons"
+            )
+            or []
+        )
+
+        for block_key in (
+            "more50",
+            "progress",
+            "actions",
+            "reached",
+            "execution",
+        ):
+            block = dict(
+                monitor.get(
+                    block_key
+                )
+                or {}
+            )
+            block.update(
+                custom_monitor.get(
+                    block_key
+                )
+                or {}
+            )
+            monitor[
+                block_key
+            ] = block
+
+        presentation[
+            "monitor"
+        ] = monitor
+
+        default_axes = {
+            str(
+                item.get(
+                    "key"
+                )
+                or ""
+            ): deepcopy(item)
+            for item in (
+                presentation.get(
+                    "axes"
+                )
+                or []
+            )
+        }
+
+        for item in (
+            custom.get(
+                "axes"
+            )
+            or []
+        ):
+            key = str(
+                item.get(
+                    "key"
+                )
+                or ""
+            ).strip()
+
+            if (
+                key
+                and key in default_axes
+            ):
+                default_axes[
+                    key
+                ].update(
+                    item
+                )
+
+        axes = default_axes
+
+        self.updated_label = str(
+            presentation.get(
+                "updated_label"
+            )
+            or "SET.2026"
+        )
+
+        total = (
+            presentation.get(
+                "total_card"
+            )
+            or {}
+        )
+        self.total_card_title = str(
+            total.get(
+                "title"
+            )
+            or "TOTAL DE METAS"
+        )
+        self.total_card_subtitle = str(
+            total.get(
+                "subtitle"
+            )
+            or ""
+        )
+        self.total_icons = (
+            self._resolve_icon_rows(
+                total.get(
+                    "icons"
+                )
+            )
+        )
+
+        self.axis_universo_description = str(
+            axes.get(
+                "universo",
+                {},
+            ).get(
+                "description"
+            )
+            or ""
+        )
+        self.axis_viver_description = str(
+            axes.get(
+                "viver",
+                {},
+            ).get(
+                "description"
+            )
+            or ""
+        )
+        self.axis_cidade_description = str(
+            axes.get(
+                "cidade",
+                {},
+            ).get(
+                "description"
+            )
+            or ""
+        )
+        self.axis_capital_description = str(
+            axes.get(
+                "capital",
+                {},
+            ).get(
+                "description"
+            )
+            or ""
+        )
+
+        self.axis_universo_icons = (
+            self._resolve_icon_rows(
+                axes.get(
+                    "universo",
+                    {},
+                ).get(
+                    "icons"
+                )
+            )
+        )
+        self.axis_viver_icons = (
+            self._resolve_icon_rows(
+                axes.get(
+                    "viver",
+                    {},
+                ).get(
+                    "icons"
+                )
+            )
+        )
+        self.axis_cidade_icons = (
+            self._resolve_icon_rows(
+                axes.get(
+                    "cidade",
+                    {},
+                ).get(
+                    "icons"
+                )
+            )
+        )
+        self.axis_capital_icons = (
+            self._resolve_icon_rows(
+                axes.get(
+                    "capital",
+                    {},
+                ).get(
+                    "icons"
+                )
+            )
+        )
+
+        commitment = (
+            presentation.get(
+                "commitment"
+            )
+            or {}
+        )
+        self.commitment_label = str(
+            commitment.get(
+                "label"
+            )
+            or ""
+        )
+        self.commitment_icons = (
+            self._resolve_icon_rows(
+                commitment.get(
+                    "icons"
+                )
+            )
+        )
+
+        self.monitor_title = str(
+            monitor.get(
+                "title"
+            )
+            or ""
+        )
+        self.monitor_header_icons = (
+            self._resolve_icon_rows(
+                monitor.get(
+                    "icons"
+                )
+            )
+        )
+
+        more50 = (
+            monitor.get(
+                "more50"
+            )
+            or {}
+        )
+        progress = (
+            monitor.get(
+                "progress"
+            )
+            or {}
+        )
+        actions = (
+            monitor.get(
+                "actions"
+            )
+            or {}
+        )
+        reached = (
+            monitor.get(
+                "reached"
+            )
+            or {}
+        )
+        execution = (
+            monitor.get(
+                "execution"
+            )
+            or {}
+        )
+
+        self.monitor_more50_label = str(
+            more50.get(
+                "label"
+            )
+            or ""
+        )
+        self.monitor_progress_label = str(
+            progress.get(
+                "label"
+            )
+            or ""
+        )
+        self.monitor_actions_label = str(
+            actions.get(
+                "label"
+            )
+            or ""
+        )
+        self.monitor_actions_total_label = str(
+            actions.get(
+                "total_label"
+            )
+            or "TOTAL"
+        )
+        self.monitor_reached_label = str(
+            reached.get(
+                "label"
+            )
+            or ""
+        )
+        self.monitor_execution_label = str(
+            execution.get(
+                "label"
+            )
+            or ""
+        )
+
+        self.monitor_more50_icons = (
+            self._resolve_icon_rows(
+                more50.get(
+                    "icons"
+                )
+            )
+        )
+        self.monitor_progress_icons = (
+            self._resolve_icon_rows(
+                progress.get(
+                    "icons"
+                )
+            )
+        )
+        self.monitor_actions_icons = (
+            self._resolve_icon_rows(
+                actions.get(
+                    "icons"
+                )
+            )
+        )
+        self.monitor_reached_icons = (
+            self._resolve_icon_rows(
+                reached.get(
+                    "icons"
+                )
+            )
+        )
+        self.monitor_execution_icons = (
+            self._resolve_icon_rows(
+                execution.get(
+                    "icons"
+                )
+            )
+        )
+
+    @staticmethod
+    def _icons_payload(
+        rows: list[IconRow],
+    ) -> list[dict[str, int]]:
+        return [
+            {
+                "media_id": _parse_int(
+                    row.get(
+                        "media_id"
+                    )
+                ),
+                "order": index + 1,
+            }
+            for index, row
+            in enumerate(rows)
+            if _parse_int(
+                row.get(
+                    "media_id"
+                )
+            ) > 0
+        ]
+
+    def _current_presentation(
+        self,
+    ) -> dict[str, Any]:
+        return {
+            "updated_label": (
+                self.updated_label
+                .strip()
+            ),
+            "total_card": {
+                "title": (
+                    self.total_card_title
+                    .strip()
+                ),
+                "subtitle": (
+                    self.total_card_subtitle
+                    .strip()
+                ),
+                "icons": (
+                    self._icons_payload(
+                        self.total_icons
+                    )
+                ),
+            },
+            "axes": [
+                {
+                    "key": "universo",
+                    "name": "Universo SP",
+                    "description": (
+                        self.axis_universo_description
+                        .strip()
+                    ),
+                    "icons": (
+                        self._icons_payload(
+                            self.axis_universo_icons
+                        )
+                    ),
+                },
+                {
+                    "key": "viver",
+                    "name": "Viver São Paulo",
+                    "description": (
+                        self.axis_viver_description
+                        .strip()
+                    ),
+                    "icons": (
+                        self._icons_payload(
+                            self.axis_viver_icons
+                        )
+                    ),
+                },
+                {
+                    "key": "cidade",
+                    "name": "Cidade Empreendedora",
+                    "description": (
+                        self.axis_cidade_description
+                        .strip()
+                    ),
+                    "icons": (
+                        self._icons_payload(
+                            self.axis_cidade_icons
+                        )
+                    ),
+                },
+                {
+                    "key": "capital",
+                    "name": "Capital do Futuro",
+                    "description": (
+                        self.axis_capital_description
+                        .strip()
+                    ),
+                    "icons": (
+                        self._icons_payload(
+                            self.axis_capital_icons
+                        )
+                    ),
+                },
+            ],
+            "commitment": {
+                "label": (
+                    self.commitment_label
+                    .strip()
+                ),
+                "icons": (
+                    self._icons_payload(
+                        self.commitment_icons
+                    )
+                ),
+            },
+            "monitor": {
+                "title": (
+                    self.monitor_title
+                    .strip()
+                ),
+                "icons": (
+                    self._icons_payload(
+                        self.monitor_header_icons
+                    )
+                ),
+                "more50": {
+                    "label": (
+                        self.monitor_more50_label
+                        .strip()
+                    ),
+                    "icons": (
+                        self._icons_payload(
+                            self.monitor_more50_icons
+                        )
+                    ),
+                },
+                "progress": {
+                    "label": (
+                        self.monitor_progress_label
+                        .strip()
+                    ),
+                    "icons": (
+                        self._icons_payload(
+                            self.monitor_progress_icons
+                        )
+                    ),
+                },
+                "actions": {
+                    "label": (
+                        self.monitor_actions_label
+                        .strip()
+                    ),
+                    "total_label": (
+                        self.monitor_actions_total_label
+                        .strip()
+                    ),
+                    "icons": (
+                        self._icons_payload(
+                            self.monitor_actions_icons
+                        )
+                    ),
+                },
+                "reached": {
+                    "label": (
+                        self.monitor_reached_label
+                        .strip()
+                    ),
+                    "icons": (
+                        self._icons_payload(
+                            self.monitor_reached_icons
+                        )
+                    ),
+                },
+                "execution": {
+                    "label": (
+                        self.monitor_execution_label
+                        .strip()
+                    ),
+                    "icons": (
+                        self._icons_payload(
+                            self.monitor_execution_icons
+                        )
+                    ),
+                },
+            },
+        }
+
+    def _get_icon_rows(
+        self,
+        target: str,
+    ) -> list[IconRow]:
+        mapping = {
+            "total": self.total_icons,
+            "axis_universo": self.axis_universo_icons,
+            "axis_viver": self.axis_viver_icons,
+            "axis_cidade": self.axis_cidade_icons,
+            "axis_capital": self.axis_capital_icons,
+            "commitment": self.commitment_icons,
+            "monitor_header": self.monitor_header_icons,
+            "more50": self.monitor_more50_icons,
+            "progress": self.monitor_progress_icons,
+            "actions": self.monitor_actions_icons,
+            "reached": self.monitor_reached_icons,
+            "execution": self.monitor_execution_icons,
+        }
+        return [
+            dict(row)
+            for row in (
+                mapping.get(
+                    target
+                )
+                or []
+            )
+        ]
+
+    def _set_icon_rows(
+        self,
+        target: str,
+        rows: list[IconRow],
+    ) -> None:
+        clean = [
+            dict(row)
+            for row in rows
+        ]
+
+        if target == "total":
+            self.total_icons = clean
+        elif target == "axis_universo":
+            self.axis_universo_icons = clean
+        elif target == "axis_viver":
+            self.axis_viver_icons = clean
+        elif target == "axis_cidade":
+            self.axis_cidade_icons = clean
+        elif target == "axis_capital":
+            self.axis_capital_icons = clean
+        elif target == "commitment":
+            self.commitment_icons = clean
+        elif target == "monitor_header":
+            self.monitor_header_icons = clean
+        elif target == "more50":
+            self.monitor_more50_icons = clean
+        elif target == "progress":
+            self.monitor_progress_icons = clean
+        elif target == "actions":
+            self.monitor_actions_icons = clean
+        elif target == "reached":
+            self.monitor_reached_icons = clean
+        elif target == "execution":
+            self.monitor_execution_icons = clean
+
+    def _reload_media_assets(
+        self,
+    ) -> None:
+        self.media_assets = [
+            self._serialize_media(
+                asset
+            )
+            for asset in list_assets(
+                search=self.media_search,
+                media_type="image",
+                folder="all",
+            )
+        ]
+
+    def _metric_value(
+        self,
+        *needles: str,
+    ) -> str:
+        normalized_needles = [
+            needle.casefold()
+            for needle in needles
+        ]
+
+        for item in self.know_items:
+            name = str(
+                item.get(
+                    "name"
+                )
+                or ""
+            ).casefold()
+
+            if all(
+                needle in name
+                for needle in normalized_needles
+            ):
+                return str(
+                    item.get(
+                        "value"
+                    )
+                    or "—"
+                )
+
+        return "—"
+
+    @rx.var
+    def preview_reached(
+        self,
+    ) -> str:
+        return self._metric_value(
+            "atingid"
+        )
+
+    @rx.var
+    def preview_more50(
+        self,
+    ) -> str:
+        return self._metric_value(
+            "50"
+        )
+
+    @rx.var
+    def preview_progress(
+        self,
+    ) -> str:
+        return self._metric_value(
+            "progresso"
+        )
+
+    @rx.var
+    def preview_execution(
+        self,
+    ) -> str:
+        return self._metric_value(
+            "execução",
+            "total",
+        )
+
+    @rx.var
+    def preview_committed(
+        self,
+    ) -> str:
+        return self._metric_value(
+            "empenhad"
+        )
+
+    @rx.var
+    def preview_actions(
+        self,
+    ) -> str:
+        return self._metric_value(
+            "ações",
+            "conclu"
+        )
 
     def _require_edit(
         self,
@@ -373,6 +1281,9 @@ class MetaOverviewCmsState(AuthState):
         self._load_know_metas(
             content
         )
+        self._load_presentation(
+            content
+        )
 
         self.status_label = (
             "Rascunho"
@@ -543,6 +1454,9 @@ class MetaOverviewCmsState(AuthState):
                 ),
                 "items": know_items,
             },
+            "presentation": (
+                self._current_presentation()
+            ),
         }
 
     # ========================================================
@@ -750,6 +1664,331 @@ class MetaOverviewCmsState(AuthState):
             if position != index
         ]
         self.budget_source = "cms"
+
+    # ========================================================
+    # APRESENTAÇÃO / MÍDIA
+    # ========================================================
+
+    @rx.event
+    def set_updated_label(
+        self,
+        value: str,
+    ):
+        self.updated_label = value
+
+    @rx.event
+    def set_total_card_title(
+        self,
+        value: str,
+    ):
+        self.total_card_title = value
+
+    @rx.event
+    def set_total_card_subtitle(
+        self,
+        value: str,
+    ):
+        self.total_card_subtitle = value
+
+    @rx.event
+    def set_axis_description(
+        self,
+        axis_key: str,
+        value: str,
+    ):
+        if axis_key == "universo":
+            self.axis_universo_description = value
+        elif axis_key == "viver":
+            self.axis_viver_description = value
+        elif axis_key == "cidade":
+            self.axis_cidade_description = value
+        elif axis_key == "capital":
+            self.axis_capital_description = value
+
+    @rx.event
+    def set_commitment_label(
+        self,
+        value: str,
+    ):
+        self.commitment_label = value
+
+    @rx.event
+    def set_monitor_title(
+        self,
+        value: str,
+    ):
+        self.monitor_title = value
+
+    @rx.event
+    def set_monitor_label(
+        self,
+        key: str,
+        value: str,
+    ):
+        if key == "more50":
+            self.monitor_more50_label = value
+        elif key == "progress":
+            self.monitor_progress_label = value
+        elif key == "actions":
+            self.monitor_actions_label = value
+        elif key == "actions_total":
+            self.monitor_actions_total_label = value
+        elif key == "reached":
+            self.monitor_reached_label = value
+        elif key == "execution":
+            self.monitor_execution_label = value
+
+    @rx.event
+    def open_media_picker(
+        self,
+        target: str,
+    ):
+        self.media_picker_target = str(
+            target
+        )
+        self.media_search = ""
+        self.icon_upload_name = ""
+        self.icon_upload_alt_text = ""
+        self._reload_media_assets()
+        self.media_picker_open = True
+
+    @rx.event
+    def close_media_picker(
+        self,
+    ):
+        self.media_picker_open = False
+        self.media_picker_target = ""
+        self.media_search = ""
+        self.icon_upload_name = ""
+        self.icon_upload_alt_text = ""
+
+    @rx.event
+    def set_media_search(
+        self,
+        value: str,
+    ):
+        self.media_search = value
+        self._reload_media_assets()
+
+    @rx.event
+    def set_icon_upload_name(
+        self,
+        value: str,
+    ):
+        self.icon_upload_name = value
+
+    @rx.event
+    def set_icon_upload_alt_text(
+        self,
+        value: str,
+    ):
+        self.icon_upload_alt_text = value
+
+    @rx.event
+    def select_media_icon(
+        self,
+        asset_id: str,
+    ):
+        asset = get_asset(
+            _parse_int(
+                asset_id
+            )
+        )
+
+        if (
+            asset is None
+            or asset.media_type
+            != "image"
+        ):
+            self.error_message = (
+                "A mídia selecionada não está disponível."
+            )
+            return
+
+        rows = self._get_icon_rows(
+            self.media_picker_target
+        )
+
+        media_id = str(
+            int(asset.id or 0)
+        )
+
+        if any(
+            row.get(
+                "media_id"
+            )
+            == media_id
+            for row in rows
+        ):
+            self.success_message = (
+                "Esse ícone já está adicionado."
+            )
+            return
+
+        rows.append(
+            self._serialize_media(
+                asset
+            )
+        )
+
+        self._set_icon_rows(
+            self.media_picker_target,
+            rows,
+        )
+        self.success_message = (
+            "Ícone adicionado ao painel."
+        )
+
+    @rx.event
+    def remove_icon(
+        self,
+        target: str,
+        index: int,
+    ):
+        rows = self._get_icon_rows(
+            target
+        )
+
+        self._set_icon_rows(
+            target,
+            [
+                row
+                for position, row
+                in enumerate(rows)
+                if position != index
+            ],
+        )
+
+    @rx.event
+    def move_icon(
+        self,
+        target: str,
+        index: int,
+        direction: int,
+    ):
+        rows = self._get_icon_rows(
+            target
+        )
+
+        new_index = (
+            int(index)
+            + int(direction)
+        )
+
+        if not (
+            0
+            <= int(index)
+            < len(rows)
+            and 0
+            <= new_index
+            < len(rows)
+        ):
+            return
+
+        rows[
+            int(index)
+        ], rows[
+            new_index
+        ] = (
+            rows[new_index],
+            rows[int(index)],
+        )
+
+        self._set_icon_rows(
+            target,
+            rows,
+        )
+
+    @rx.event
+    async def upload_icon(
+        self,
+        files: list[rx.UploadFile],
+    ):
+        if not can_access(
+            self.current_user_role,
+            Permission.MEDIA_ADD,
+        ):
+            self.error_message = (
+                "Seu perfil não pode adicionar mídias."
+            )
+            return
+
+        if not self.icon_upload_name.strip():
+            self.error_message = (
+                "Informe o nome/chave do novo ícone."
+            )
+            return
+
+        if len(
+            files or []
+        ) != 1:
+            self.error_message = (
+                "Selecione exatamente uma imagem."
+            )
+            return
+
+        self.icon_uploading = True
+        self.error_message = ""
+
+        try:
+            file = files[0]
+            content = await file.read()
+
+            asset = save_asset(
+                original_name=(
+                    file.filename
+                    or "icone"
+                ),
+                content=content,
+                name=(
+                    self.icon_upload_name
+                    .strip()
+                ),
+                folder="icons",
+                alt_text=(
+                    self.icon_upload_alt_text
+                    .strip()
+                ),
+                description=(
+                    "Ícone enviado pela Visão Geral do CMS."
+                ),
+                actor_user_id=(
+                    self._actor_user_id()
+                ),
+            )
+
+            rows = self._get_icon_rows(
+                self.media_picker_target
+            )
+            rows.append(
+                self._serialize_media(
+                    asset
+                )
+            )
+            self._set_icon_rows(
+                self.media_picker_target,
+                rows,
+            )
+
+            self.icon_upload_name = ""
+            self.icon_upload_alt_text = ""
+            self._reload_media_assets()
+
+            self.success_message = (
+                "Novo ícone enviado e vinculado ao painel."
+            )
+
+        except Exception as error:
+            print(
+                "Erro ao enviar ícone da Visão Geral: "
+                f"{error}"
+            )
+            self.error_message = str(
+                error
+            )
+
+        finally:
+            self.icon_uploading = False
 
     # ========================================================
     # CONHEÇA METAS
